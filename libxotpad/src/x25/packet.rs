@@ -370,15 +370,13 @@ impl X25ClearRequest {
         buf.put_u8(self.cause_code);
         len += 1;
 
-        let has_diagnostic_code = self.diagnostic_code > 0;
+        // Diagnostic code is always present in Clear Request
+        buf.put_u8(self.diagnostic_code);
+        len += 1;
+
         let has_addr = !self.called_addr.is_null() || !self.calling_addr.is_null();
         let has_facilities = !self.facilities.is_empty();
         let has_clear_user_data = !self.clear_user_data.is_empty();
-
-        if has_diagnostic_code || has_addr || has_facilities || has_clear_user_data {
-            buf.put_u8(self.diagnostic_code);
-            len += 1;
-        }
 
         // When the extended format is used, the address block and the facilities
         // block must be present.

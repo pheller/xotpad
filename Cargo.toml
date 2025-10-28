@@ -4,16 +4,31 @@ version = "0.0.0"
 edition = "2021"
 
 [features]
-default = ["x25_org"]
+default = ["x25_org", "native"]
 x25_org = []
+native = ["clap", "crossterm"]
+wasm = []
+
+[lib]
+crate-type = ["cdylib", "rlib"]
 
 [workspace]
 
 [dependencies]
 bytes = "1.6.0"
 chrono = "0.4.38"
-clap = { version = "4.5.4", default-features = false, features = ["std", "derive", "usage", "help", "error-context"] }
-crossterm = "0.27.0"
 tracing-mutex = "0.3.0"
 
 libxotpad = { path = "libxotpad" }
+
+# Native dependencies
+clap = { version = "4.5.4", default-features = false, features = ["std", "derive", "usage", "help", "error-context"], optional = true }
+crossterm = { version = "0.27.0", optional = true }
+
+# WASM dependencies
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["WebSocket", "MessageEvent", "BinaryType", "ErrorEvent", "CloseEvent", "console", "Window", "Location"] }
+console_error_panic_hook = "0.1"

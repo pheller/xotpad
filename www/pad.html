@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>xotpad - Interactive X.25 PAD</title>
+
+    <!-- Bootstrap CSS -->
+    <link rel="stylesheet" href="style/bootstrap.min.css">
+    <link href="style/features.css" rel="stylesheet">
+
+    <!-- xterm.js CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css" />
+
+    <!-- CP437 DOS Font -->
+    <style>
+        @font-face {
+            font-family: 'Perfect DOS VGA 437';
+            src: url('https://cdn.jsdelivr.net/npm/perfect-dos-vga-437@1.0.0/PerfectDOSVGA437.ttf') format('truetype');
+        }
+    </style>
+
+    <style>
+        body {
+            padding-top: 70px; /* Space for fixed navbar */
+        }
+
+        /* Terminal viewport constraint - wraps to terminal size only */
+        .terminal-wrapper {
+            display: inline-block;
+            overflow: hidden;
+            background-color: #000;
+            border-radius: 5px;
+            padding: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        #terminal {
+            background-color: #000 !important;
+        }
+
+        /* Traditional light theme for help section */
+        #pad-help {
+            background-color: #fff !important;
+            color: #212529 !important;
+        }
+
+        #pad-help .card-header {
+            background-color: #f8f9fa !important;
+            color: #212529 !important;
+        }
+
+        #pad-help .card-body {
+            background-color: #fff !important;
+            color: #212529 !important;
+        }
+
+        #pad-help h3, #pad-help h4, #pad-help h5, #pad-help p, #pad-help li {
+            color: #212529 !important;
+        }
+
+        #pad-help code {
+            background-color: #f8f9fa;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #e83e8c;
+        }
+
+        #pad-help kbd {
+            background-color: #212529;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg fixed-top navbar-dark bg-primary">
+        <div class="container">
+            <a href="/" class="navbar-brand">X.25 in the 21st Century</a>
+            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarResponsive" aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarResponsive">
+                <ul class="navbar-nav ml-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/" id="nav-home">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="https://groups.io/g/x25" target="_blank">Join Mailing List</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="https://docs.google.com/document/d/1jB-yheBf5b0_NSjXJPaOiZ8WwdlgkCjUvM1iQy-c3VM/edit" target="_blank">Documentation</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container">
+        <!-- Page Header -->
+        <div class="p-5 rounded mt-4 mb-4 page-header">
+            <h1>Interactive X.25 PAD</h1>
+            <p class="lead">Connect to x25.org hosts right from your browser</p>
+        </div>
+
+        <!-- Settings Panel -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Terminal Settings</h5>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="terminal-size" class="form-label">Terminal Size</label>
+                        <select id="terminal-size" class="form-select">
+                            <option value="80x24">80x24</option>
+                            <option value="80x25" selected>80x25</option>
+                            <option value="80x43">80x43 (EGA)</option>
+                            <option value="80x50">80x50 (VGA)</option>
+                            <option value="132x24">132x24</option>
+                            <option value="132x43">132x43</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="terminal-emulation" class="form-label">Emulation</label>
+                        <select id="terminal-emulation" class="form-select">
+                            <option value="ansi" selected>ANSI (VT100)</option>
+                            <option value="ansi-bbs">BBS ANSI (CP437)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">&nbsp;</label>
+                        <button class="btn btn-outline-light w-100" id="toggle-inspector">
+                            📊 Packet Inspector
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Terminal -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="terminal-wrapper">
+                    <div id="terminal"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Help Section -->
+        <div class="card mb-4" id="pad-help">
+            <div class="card-header">
+                <h5 id="help-title" class="mb-0">xotpad Help</h5>
+            </div>
+            <div class="card-body">
+            <div id="help-content-xotpad">
+                <h4>X.28 Commands</h4>
+                <ul>
+                    <li><code>call &lt;address&gt;</code> - Call a remote X.121 address (e.g., <code>call 737411</code> or just <code>737411</code>)</li>
+                    <li><code>clr</code>/<code>clear</code> - Clear the current call</li>
+                    <li><code>iclr</code>/<code>iclear</code> - Send clear invitation to remote PAD</li>
+                    <li><code>stat</code>/<code>status</code> - Display connection status (FREE or ENGAGED)</li>
+                    <li><code>par?</code>/<code>par</code>/<code>read</code> - Display local PAD parameters</li>
+                    <li><code>set &lt;p&gt;:&lt;v&gt;[,&lt;p&gt;:&lt;v&gt;]</code> - Set local PAD parameter(s) (e.g., <code>set 2:1,15:0</code>)</li>
+                    <li><code>set?</code>/<code>setread &lt;p&gt;:&lt;v&gt;</code> - Set and display local parameter(s)</li>
+                    <li><code>rpar?</code>/<code>rread [params]</code> - Read remote PAD parameter(s) (e.g., <code>rpar? 2,13</code>)</li>
+                    <li><code>rset?</code>/<code>rsetread &lt;p&gt;:&lt;v&gt;</code> - Set and read remote parameter(s)</li>
+                    <li><code>help</code>/<code>?</code> - Display PAD information</li>
+                </ul>
+                <h4>Usage</h4>
+                <p>When connected to a remote host, all input is sent directly. Use <kbd>Ctrl+P</kbd> to return to PAD command mode (PAD recall). Press <kbd>Enter</kbd> on an empty line in command mode to return to data mode.</p>
+                <h4>Service Signals</h4>
+                <ul>
+                    <li><code>COM</code> - Connected to remote host</li>
+                    <li><code>CLR CONF</code> - Call cleared (confirmation)</li>
+                    <li><code>FREE</code> - PAD is free (not connected)</li>
+                    <li><code>ENGAGED</code> - PAD is engaged (connected)</li>
+                    <li><code>ERR</code> - Error in command or operation</li>
+                    <li><code>PAR &lt;params&gt;</code> - Local parameter values</li>
+                    <li><code>RPAR &lt;params&gt;</code> - Remote parameter values</li>
+                </ul>
+            </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { Terminal } from 'https://cdn.jsdelivr.net/npm/xterm@5.3.0/+esm';
+        import { FitAddon } from 'https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/+esm';
+
+        // CP437 to Unicode conversion table for bytes 128-255
+        // Based on Unicode.org official mapping: https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP437.TXT
+        const cp437ToUnicode = [
+            // 0x80-0x8F
+            0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7,
+            0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x00C4, 0x00C5,
+            // 0x90-0x9F
+            0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9,
+            0x00FF, 0x00D6, 0x00DC, 0x00A2, 0x00A3, 0x00A5, 0x20A7, 0x0192,
+            // 0xA0-0xAF
+            0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA,
+            0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
+            // 0xB0-0xBF (box drawing - light)
+            0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562, 0x2556,
+            0x2555, 0x2563, 0x2551, 0x2557, 0x255D, 0x255C, 0x255B, 0x2510,
+            // 0xC0-0xCF (box drawing)
+            0x2514, 0x2534, 0x252C, 0x251C, 0x2500, 0x253C, 0x255E, 0x255F,
+            0x255A, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256C, 0x2567,
+            // 0xD0-0xDF (box drawing - heavy)
+            0x2568, 0x2564, 0x2565, 0x2559, 0x2558, 0x2552, 0x2553, 0x256B,
+            0x256A, 0x2518, 0x250C, 0x2588, 0x2584, 0x258C, 0x2590, 0x2580,
+            // 0xE0-0xEF (Greek and math)
+            0x03B1, 0x00DF, 0x0393, 0x03C0, 0x03A3, 0x03C3, 0x00B5, 0x03C4,
+            0x03A6, 0x0398, 0x03A9, 0x03B4, 0x221E, 0x03C6, 0x03B5, 0x2229,
+            // 0xF0-0xFF (math symbols)
+            0x2261, 0x00B1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00F7, 0x2248,
+            0x00B0, 0x2219, 0x00B7, 0x221A, 0x207F, 0x00B2, 0x25A0, 0x00A0
+        ];
+
+        // Convert CP437 bytes to Unicode string
+        function cp437ToUtf8(bytes) {
+            let result = '';
+            for (let i = 0; i < bytes.length; i++) {
+                const byte = bytes[i];
+                if (byte < 128) {
+                    result += String.fromCharCode(byte);
+                } else {
+                    result += String.fromCharCode(cp437ToUnicode[byte - 128]);
+                }
+            }
+            return result;
+        }
+
+        // Cookie helper functions
+        function setCookie(name, value, days = 365) {
+            const expires = new Date(Date.now() + days * 864e5).toUTCString();
+            document.cookie = name + '=' + encodeURIComponent(value) + '; expires=' + expires + '; path=/; SameSite=Lax';
+        }
+
+        function getCookie(name) {
+            return document.cookie.split('; ').reduce((r, v) => {
+                const parts = v.split('=');
+                return parts[0] === name ? decodeURIComponent(parts[1]) : r;
+            }, '');
+        }
+
+        // Load settings from cookies
+        const savedSize = getCookie('terminalSize') || '80x25';
+        const savedEmulation = getCookie('terminalEmulation') || 'ansi';
+
+        // Parse terminal size
+        function parseTerminalSize(sizeStr) {
+            const [cols, rows] = sizeStr.split('x').map(n => parseInt(n));
+            return { cols, rows };
+        }
+
+        const initialSize = parseTerminalSize(savedSize);
+
+        // Initialize xterm.js
+        const term = new Terminal({
+            cursorBlink: true,
+            fontSize: 14,
+            fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+            cols: initialSize.cols,
+            rows: initialSize.rows,
+            theme: {
+                background: '#000000',
+                foreground: '#00ff00',
+                // Define explicit ANSI colors (0-15)
+                black: '#000000',
+                red: '#AA0000',
+                green: '#00AA00',
+                yellow: '#AA5500',
+                blue: '#0000AA',
+                magenta: '#AA00AA',
+                cyan: '#00AAAA',
+                white: '#AAAAAA',
+                brightBlack: '#555555',
+                brightRed: '#FF5555',
+                brightGreen: '#55FF55',
+                brightYellow: '#FFFF55',
+                brightBlue: '#5555FF',
+                brightMagenta: '#FF55FF',
+                brightCyan: '#55FFFF',
+                brightWhite: '#FFFFFF',
+                // Ensure cursor uses visible colors
+                cursor: '#00ff00',
+                cursorAccent: '#000000'
+            }
+        });
+
+        const fitAddon = new FitAddon();
+        term.loadAddon(fitAddon);
+        term.open(document.getElementById('terminal'));
+        // Don't auto-fit on load, use saved size
+
+        // State management
+        let pad = null;
+        let mode = 'command'; // 'command' or 'data'
+        let commandBuffer = '';
+        let connected = false; // Track connection state
+
+        // X.3 PAD parameters
+        let padParams = {
+            echo: 1,           // Parameter 2: 1 = local echo enabled
+            linefeedInsert: 0, // Parameter 13: linefeed insertion control
+            editing: 0         // Parameter 15: 1 = line editing (buffer until CR)
+        };
+
+        // Line buffer for editing mode
+        let lineBuffer = '';
+
+        // Buffer for data received while in command mode (PAD recall)
+        let commandModeDataBuffer = [];
+
+        // Packet inspector state
+        let inspectorWindow = null;
+        let packetsPaused = false;
+        let packetStartTime = null;
+        const MAX_PACKETS = 500; // Limit packet history
+
+        // Show welcome message
+        function showWelcome() {
+            const year = new Date().getFullYear();
+            term.writeln('xotpad - X.28 PAD for XOT');
+            term.writeln('');
+            term.writeln('For more information on X.25 networking in ' + year + ', visit https://x25.org');
+        }
+
+        // Show help
+        function showHelp() {
+            const helpYear = new Date().getFullYear();
+            term.writeln('\r\nxotpad - X.28 PAD for XOT');
+            term.writeln('');
+            term.writeln('For more information on X.25 networking in ' + helpYear + ', visit https://x25.org');
+            term.writeln('');
+        }
+
+        // Initialize PAD on load
+        async function initPad() {
+            try {
+                // Load the WASM module
+                const wasm = await import('./pkg/xotpad.js');
+                await wasm.default();
+
+                // Create PAD instance with default settings
+                pad = new wasm.WasmPad('', ''); // Empty = use x25.org DNS
+
+                // Set up data callback
+                pad.onData((data) => {
+                    // If in command mode (PAD recall), buffer the data instead of displaying it
+                    // This prevents data loss when the remote sends data while we're at the PAD prompt
+                    if (mode !== 'data') {
+                        commandModeDataBuffer.push(new Uint8Array(data));
+                        return;
+                    }
+
+                    // Apply CR -> CR+LF conversion based on parameter 13 bit 0 (value 1)
+                    let output = new Uint8Array(data);
+                    if (padParams.linefeedInsert & 0x01) { // Bit 0: insert LF after CR from remote to terminal
+                        const result = [];
+                        for (let i = 0; i < output.length; i++) {
+                            result.push(output[i]);
+                            if (output[i] === 13) { // CR
+                                // Only insert LF if not already followed by LF
+                                if (i + 1 >= output.length || output[i + 1] !== 10) {
+                                    result.push(10); // LF
+                                }
+                            }
+                        }
+                        output = new Uint8Array(result);
+                    }
+
+                    // Convert CP437 to Unicode if in BBS ANSI mode
+                    const emulation = getCookie('terminalEmulation') || 'ansi';
+                    if (emulation === 'ansi-bbs') {
+                        const converted = cp437ToUtf8(output);
+                        term.write(converted);
+                    } else {
+                        term.write(output);
+                    }
+                });
+
+                // Set up status callback
+                pad.onStatus((status) => {
+                    // Status messages: COM, CLR CONF, CLR {cause} C:{code} D:{diag}, ERR
+                    term.writeln('\r\n' + status);
+                    if (status.startsWith('COM')) {
+                        connected = true;
+                        mode = 'data';
+                    } else if (status.startsWith('CLR') || status === 'ERR') {
+                        mode = 'command';
+                        connected = false;
+                        lineBuffer = '';
+                        showPrompt();
+                    }
+                });
+
+                // Set up local parameter update callback (Set/SetRead messages)
+                // These are changes to OUR local parameters initiated by the remote side
+                pad.onParams((params) => {
+                    // Update local parameter cache for parameters we track
+                    if (params[2] !== undefined) {
+                        padParams.echo = params[2];
+                    }
+                    if (params[13] !== undefined) {
+                        padParams.linefeedInsert = params[13];
+                    }
+                    if (params[15] !== undefined) {
+                        padParams.editing = params[15];
+                    }
+
+                    // Display in command mode if applicable
+                    if (mode === 'command') {
+                        term.writeln('\r\nLocal PAD Parameters Updated:');
+                        for (const [param, value] of Object.entries(params)) {
+                            term.writeln('  ' + param + ': ' + value);
+                        }
+                        showPrompt();
+                    }
+                });
+
+                // Set up remote parameter indication callback (Indicate messages)
+                // These are responses to RPAR? queries about the REMOTE side's parameters
+                // DO NOT update local padParams with these values!
+                pad.onRemoteParams((params) => {
+                    // Display remote parameters in command mode
+                    if (mode === 'command') {
+                        const paramStrs = [];
+                        for (const [param, value] of Object.entries(params)) {
+                            paramStrs.push(param + ':' + value);
+                        }
+                        term.writeln('\r\nRPAR ' + paramStrs.join(', '));
+                        showPrompt();
+                    }
+                });
+
+                // Set up packet inspection callback
+                let packetQueue = [];
+                pad.onPacket((packetInfo) => {
+                    if (!packetsPaused && inspectorWindow && !inspectorWindow.closed) {
+                        try {
+                            // Check if addPacket function exists before calling
+                            if (typeof inspectorWindow.addPacket === 'function') {
+                                // Flush any queued packets first
+                                while (packetQueue.length > 0) {
+                                    inspectorWindow.addPacket(packetQueue.shift());
+                                }
+                                // Add current packet
+                                inspectorWindow.addPacket(packetInfo);
+                            } else {
+                                // Queue packets until window is ready
+                                packetQueue.push(packetInfo);
+                                if (packetQueue.length > 100) packetQueue.shift(); // Limit queue size
+                            }
+                        } catch (e) {
+                            console.error('Error calling addPacket:', e);
+                        }
+                    }
+                });
+
+                // Show welcome message
+                showWelcome();
+                showPrompt();
+
+            } catch (error) {
+                term.writeln('\r\nError initializing PAD: ' + error);
+                console.error(error);
+            }
+        }
+
+        function showPrompt() {
+            term.write('\r\n*');
+        }
+
+        // Parse parameter list (e.g., "1,2,3" -> [1,2,3])
+        function parseParams(str) {
+            if (!str || str.trim() === '') return [];
+            return str.split(',').map(p => parseInt(p.trim())).filter(n => !isNaN(n));
+        }
+
+        // Parse parameter:value pairs (e.g., "1:1,2:0" -> [[1,1],[2,0]])
+        function parseParamValues(str) {
+            if (!str || str.trim() === '') return [];
+            return str.split(',').map(pair => {
+                const [param, value] = pair.split(':').map(s => parseInt(s.trim()));
+                if (isNaN(param) || isNaN(value)) return null;
+                return [param, value];
+            }).filter(p => p !== null);
+        }
+
+        async function executeCommand(cmd) {
+            const parts = cmd.trim().split(/\s+/);
+            const command = parts[0].toLowerCase();
+            const rest = parts.slice(1).join(' ');
+
+            try {
+                switch (command) {
+                    case 'c':
+                    case 'call':
+                        if (parts.length < 2) {
+                            term.writeln('\r\nUsage: call <address>');
+                        } else {
+                            const address = parts[1];
+                            term.writeln('\r\nCalling ' + address + '...');
+                            await pad.call(address);
+                            mode = 'data';
+                            connected = true;
+                            // Don't show prompt - we're now in data mode
+                        }
+                        break;
+
+                    case 'clr':
+                    case 'clear':
+                        if (!connected) {
+                            term.writeln('\r\nERR');
+                        } else {
+                            pad.clear();
+                            mode = 'command';
+                            connected = false;
+                        }
+                        break;
+
+                    case 'iclr':
+                    case 'iclear':
+                        if (!connected) {
+                            term.writeln('\r\nERR');
+                        } else {
+                            pad.sendClearInvitation();
+                        }
+                        break;
+
+                    case 'stat':
+                    case 'status':
+                        if (connected) {
+                            term.writeln('\r\nENGAGED');
+                        } else {
+                            term.writeln('\r\nFREE');
+                        }
+                        break;
+
+                    case 'par?':
+                    case 'par':
+                    case 'parameter':
+                    case 'read':
+                        // Display local PAD parameters
+                        term.writeln('\r\nPAR 2:' + padParams.echo + ', 13:' + padParams.linefeedInsert + ', 15:' + padParams.editing);
+                        break;
+
+                    case 'set':
+                        if (!rest) {
+                            term.writeln('\r\nUsage: set <param>:<value>[,<param>:<value>...]');
+                        } else {
+                            const params = parseParamValues(rest);
+                            if (params.length === 0) {
+                                term.writeln('\r\nInvalid format. Use: set <param>:<value>');
+                            } else {
+                                // Set local parameters
+                                params.forEach(([param, value]) => {
+                                    if (param === 2) padParams.echo = value;
+                                    else if (param === 13) padParams.linefeedInsert = value;
+                                    else if (param === 15) padParams.editing = value;
+                                });
+                            }
+                        }
+                        break;
+
+                    case 'set?':
+                    case 'setread':
+                        if (!rest) {
+                            term.writeln('\r\nERR');
+                        } else {
+                            const params = parseParamValues(rest);
+                            if (params.length === 0) {
+                                term.writeln('\r\nERR');
+                            } else {
+                                // Set and display local parameters
+                                const paramStrs = [];
+                                params.forEach(([param, value]) => {
+                                    if (param === 2) padParams.echo = value;
+                                    else if (param === 13) padParams.linefeedInsert = value;
+                                    else if (param === 15) padParams.editing = value;
+                                    paramStrs.push(param + ':' + value);
+                                });
+                                term.writeln('\r\nPAR ' + paramStrs.join(', '));
+                            }
+                        }
+                        break;
+
+                    case 'rpar?':
+                    case 'rread':
+                        if (!connected) {
+                            term.writeln('\r\nERR');
+                        } else {
+                            const params = parseParams(rest);
+                            pad.readRemoteParams(params.length > 0 ? params : []);
+                        }
+                        break;
+
+                    case 'rset?':
+                    case 'rsetread':
+                        if (!connected) {
+                            term.writeln('\r\nERR');
+                        } else if (!rest) {
+                            term.writeln('\r\nERR');
+                        } else {
+                            const params = parseParamValues(rest);
+                            if (params.length === 0) {
+                                term.writeln('\r\nERR');
+                            } else {
+                                pad.setreadRemoteParams(params);
+                            }
+                        }
+                        break;
+
+                    case 'help':
+                    case '?':
+                        showHelp();
+                        break;
+
+                    case '':
+                        // Empty command - if connected, return to data mode
+                        if (connected) {
+                            mode = 'data';
+                            term.writeln('\r\n[Returning to data mode]');
+
+                            // Flush any buffered data that arrived while in command mode
+                            if (commandModeDataBuffer.length > 0) {
+                                for (const bufferedData of commandModeDataBuffer) {
+                                    // Apply CR -> CR+LF conversion
+                                    let output = bufferedData;
+                                    if (padParams.linefeedInsert & 0x01) {
+                                        const result = [];
+                                        for (let i = 0; i < output.length; i++) {
+                                            result.push(output[i]);
+                                            if (output[i] === 13) {
+                                                if (i + 1 >= output.length || output[i + 1] !== 10) {
+                                                    result.push(10);
+                                                }
+                                            }
+                                        }
+                                        output = new Uint8Array(result);
+                                    }
+
+                                    // Convert CP437 to Unicode if in BBS ANSI mode
+                                    const emulation = getCookie('terminalEmulation') || 'ansi';
+                                    if (emulation === 'ansi-bbs') {
+                                        const converted = cp437ToUtf8(output);
+                                        term.write(converted);
+                                    } else {
+                                        term.write(output);
+                                    }
+                                }
+                                commandModeDataBuffer = [];
+                            }
+
+                            return; // Don't show prompt
+                        }
+                        break;
+
+                    default:
+                        // Try to interpret as an address
+                        if (/^\d+$/.test(command)) {
+                            term.writeln('\r\nCalling ' + command + '...');
+                            await pad.call(command);
+                            mode = 'data';
+                            connected = true;
+                        } else {
+                            term.writeln('\r\nUnrecognized command: ' + command);
+                            term.writeln('Type "help" for available commands');
+                        }
+                }
+            } catch (error) {
+                term.writeln('\r\nError: ' + error);
+                console.error(error);
+            }
+
+            if (mode === 'command') {
+                showPrompt();
+            }
+        }
+
+        // Handle terminal input
+        term.onData((data) => {
+            if (mode === 'data') {
+                // In data mode, check for escape sequence (Ctrl+P)
+                if (data === '\x10') { // Ctrl+P
+                    term.writeln('\r\n*** PAD RECALL ***');
+                    mode = 'command';
+                    lineBuffer = '';
+                    // Clear any buffered data from previous command mode sessions
+                    commandModeDataBuffer = [];
+                    showPrompt();
+                    return;
+                }
+
+                // Check if editing mode is enabled (parameter 15 = 1)
+                if (padParams.editing === 1) {
+                    // Line editing mode - buffer until CR
+                    for (let i = 0; i < data.length; i++) {
+                        const char = data.charCodeAt(i);
+
+                        if (char === 13) { // CR - send buffered line
+                            // Local echo the CR if enabled
+                            if (padParams.echo === 1) {
+                                let echoData = '\r';
+                                if (padParams.linefeedInsert & 0x04) {
+                                    echoData = '\r\n';
+                                }
+                                term.write(echoData);
+                            }
+
+                            // Send the buffered line + CR
+                            const encoder = new TextEncoder();
+                            let sendData = lineBuffer + '\r';
+
+                            // Apply linefeed insertion based on parameter 13 bit 1
+                            if (padParams.linefeedInsert & 0x02) {
+                                sendData = lineBuffer + '\r\n';
+                            }
+
+                            pad.send(encoder.encode(sendData));
+                            lineBuffer = '';
+                        } else if (char === 127 || char === 8) { // Backspace/Delete
+                            if (lineBuffer.length > 0) {
+                                lineBuffer = lineBuffer.slice(0, -1);
+                                if (padParams.echo === 1) {
+                                    term.write('\b \b');
+                                }
+                            }
+                        } else if (char >= 32 && char < 127) { // Printable character
+                            lineBuffer += data[i];
+                            if (padParams.echo === 1) {
+                                term.write(data[i]);
+                            }
+                        }
+                    }
+                } else {
+                    // Character-at-a-time mode - send immediately
+                    // Local echo if parameter 2 = 1
+                    if (padParams.echo === 1) {
+                        let echoData = data;
+                        // Apply CR -> CR+LF conversion for echo based on parameter 13 bit 2 (value 4)
+                        if (padParams.linefeedInsert & 0x04) { // Bit 2: insert LF after CR in echo
+                            // Replace CR with CR+LF only if not already followed by LF
+                            echoData = data.replace(/\r(?!\n)/g, '\r\n');
+                        }
+                        term.write(echoData);
+                    }
+
+                    // Prepare data to send to remote
+                    const encoder = new TextEncoder();
+                    let sendData = data;
+
+                    // Apply CR -> CR+LF conversion for transmission based on parameter 13 bit 1 (value 2)
+                    if (padParams.linefeedInsert & 0x02) { // Bit 1: insert LF after CR from terminal to remote
+                        // Replace CR with CR+LF only if not already followed by LF
+                        sendData = data.replace(/\r(?!\n)/g, '\r\n');
+                    }
+
+                    pad.send(encoder.encode(sendData));
+                }
+            } else {
+                // In command mode, build command line
+                for (let i = 0; i < data.length; i++) {
+                    const char = data.charCodeAt(i);
+
+                    if (char === 13) { // Enter
+                        term.write('\r\n');
+                        executeCommand(commandBuffer);
+                        commandBuffer = '';
+                    } else if (char === 127 || char === 8) { // Backspace
+                        if (commandBuffer.length > 0) {
+                            commandBuffer = commandBuffer.slice(0, -1);
+                            term.write('\b \b');
+                        }
+                    } else if (char >= 32 && char < 127) { // Printable characters
+                        commandBuffer += data[i];
+                        term.write(data[i]);
+                    }
+                }
+            }
+        });
+
+        // Inspector toggle handler - opens new window
+        document.getElementById('toggle-inspector').addEventListener('click', function() {
+            if (inspectorWindow && !inspectorWindow.closed) {
+                inspectorWindow.focus();
+                return;
+            }
+
+            // Open inspector.html in new window
+            inspectorWindow = window.open('inspector.html', 'PacketInspector', 'width=1000,height=700,resizable=yes,scrollbars=yes');
+
+            if (inspectorWindow) {
+                // Wait for window to fully load
+                const checkReady = setInterval(() => {
+                    try {
+                        if (inspectorWindow.addPacket && typeof inspectorWindow.addPacket === 'function') {
+                            clearInterval(checkReady);
+                        }
+                    } catch (e) {
+                        // Cross-origin access will throw - ignore
+                    }
+                }, 50);
+
+                // Timeout after 5 seconds
+                setTimeout(() => {
+                    clearInterval(checkReady);
+                }, 5000);
+
+                // Update button state
+                this.classList.add('active');
+                this.textContent = '✖ Close Inspector';
+
+                // Monitor when window is closed
+                const checkClosed = setInterval(() => {
+                    if (inspectorWindow.closed) {
+                        clearInterval(checkClosed);
+                        this.classList.remove('active');
+                        this.textContent = '📊 Packet Inspector';
+                        inspectorWindow = null;
+                    }
+                }, 500);
+            }
+        });
+
+        // Terminal settings handlers
+        const terminalSizeSelect = document.getElementById('terminal-size');
+        const terminalEmulationSelect = document.getElementById('terminal-emulation');
+
+        // Restore saved settings to UI
+        terminalSizeSelect.value = savedSize;
+        terminalEmulationSelect.value = savedEmulation;
+
+        // Handle terminal size change
+        terminalSizeSelect.addEventListener('change', function() {
+            const value = this.value;
+            setCookie('terminalSize', value);
+            const size = parseTerminalSize(value);
+            term.resize(size.cols, size.rows);
+        });
+
+        // Handle terminal emulation change
+        terminalEmulationSelect.addEventListener('change', function() {
+            const value = this.value;
+            setCookie('terminalEmulation', value);
+
+            // Apply emulation-specific settings
+            switch(value) {
+                case 'ansi':
+                    // Standard ANSI/VT100
+                    term.options.fontFamily = 'Menlo, Monaco, "Courier New", monospace';
+                    break;
+                case 'ansi-bbs':
+                    // BBS ANSI with CP437
+                    term.options.fontFamily = '"Perfect DOS VGA 437", monospace';
+                    term.writeln('\r\n\x1b[33m[CP437 Mode: Extended ASCII graphics enabled]\x1b[0m');
+                    break;
+            }
+        });
+
+        // Start the PAD
+        initPad();
+        term.focus();
+
+        // Add disconnect warning when leaving page while connected
+        window.addEventListener('beforeunload', function(e) {
+            if (connected) {
+                const message = 'You are currently connected to a remote host. Are you sure you want to leave and disconnect?';
+                e.preventDefault();
+                e.returnValue = message;
+                return message;
+            }
+        });
+
+        // Handle navigation link clicks with disconnect warning
+        document.getElementById('nav-home').addEventListener('click', function(e) {
+            if (connected) {
+                if (!confirm('You are currently connected to a remote host. Are you sure you want to leave and disconnect?')) {
+                    e.preventDefault();
+                }
+            }
+        });
+    </script>
+
+    <!-- Bootstrap 4 JS -->
+    <script src="https://code.jquery.com/jquery-3.3.1.slim.min.js" integrity="sha384-q8i/X+965DzO0rT7abK41JStQIAqVgRVzpbzo5smXKp4YfRvH+8abtTE1Pi6jizo" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js" integrity="sha384-UO2eT0CpHqdSJQ6hJty5KVphtPhzWj9WO1clHTMGa3JDZwrnQq4sF86dIHNDz0W1" crossorigin="anonymous"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js" integrity="sha384-JjSmVgyd0p3pXB1rRibZUAYoIIy6OrQ6VrjIEaFf/nJGzIxFDsf4x0xIM+B07jRM" crossorigin="anonymous"></script>
+</body>
+</html>

@@ -13,4 +13,7 @@ mod vc;
 pub use self::packet::{MAX_PACKET_LEN, MIN_PACKET_LEN};
 pub use self::params::X25Params;
 pub use self::seq::X25Modulo;
-pub use self::vc::{Svc, SvcIncomingCall, Vc};
+pub use self::vc::Vc;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use self::vc::{Svc, SvcIncomingCall};

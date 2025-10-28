@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X.25 Packet Inspector</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            font-size: 14px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background-color: #252526;
+            padding: 12px 15px;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .controls button {
+            background-color: #0e639c;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .controls button:hover {
+            background-color: #1177bb;
+        }
+
+        .inspector-panes {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 10px;
+            padding: 10px;
+            overflow: hidden;
+        }
+
+        .packet-list-pane {
+            flex: 0 0 300px;
+            display: flex;
+            flex-direction: column;
+            background-color: #252526;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .pane-header {
+            padding: 8px 12px;
+            background-color: #2d2d30;
+            border-bottom: 1px solid #333;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        #packet-list {
+            flex: 1;
+            overflow-y: auto;
+            background-color: #1e1e1e;
+        }
+
+        .packet-row {
+            display: grid;
+            grid-template-columns: 90px 50px 120px auto;
+            gap: 12px;
+            padding: 6px 10px;
+            border-bottom: 1px solid #333;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .packet-row:hover {
+            background-color: #2a2d2e;
+        }
+
+        .packet-row.selected {
+            background-color: #094771;
+        }
+
+        .packet-time {
+            color: #858585;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .packet-dir {
+            font-weight: 600;
+        }
+
+        .packet-dir.send {
+            color: #4ec9b0;
+        }
+
+        .packet-dir.recv {
+            color: #ce9178;
+        }
+
+        .packet-type {
+            color: #dcdcaa;
+            font-weight: 500;
+        }
+
+        .packet-summary {
+            color: #9cdcfe;
+        }
+
+        .packet-detail-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: row;
+            background-color: #252526;
+            border-radius: 5px;
+            overflow: hidden;
+            gap: 10px;
+        }
+
+        .packet-detail-left {
+            flex: 0 0 45%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .packet-detail-right {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .packet-detail-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+        }
+
+        .packet-detail-empty {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #858585;
+            font-style: italic;
+        }
+
+        .detail-section {
+            margin-bottom: 16px;
+        }
+
+        .detail-section h4 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: #4ec9b0;
+            font-weight: 600;
+        }
+
+        .detail-field {
+            padding: 3px 0;
+            display: flex;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        .detail-field:hover {
+            background-color: #2a2d2e;
+        }
+
+        .detail-field.highlighted {
+            background-color: #094771;
+        }
+
+        .detail-label {
+            color: #9cdcfe;
+            min-width: 140px;
+            font-weight: 500;
+        }
+
+        .detail-value {
+            color: #d4d4d4;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .hex-dump {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            background-color: #0d0d0d;
+            padding: 10px;
+            border-radius: 3px;
+            overflow-x: auto;
+            line-height: 1.4;
+        }
+
+        .hex-dump-line {
+            white-space: nowrap;
+        }
+
+        .hex-offset {
+            color: #858585;
+            display: inline-block;
+            width: 80px;
+        }
+
+        .hex-bytes {
+            color: #4ec9b0;
+            display: inline-block;
+            width: 400px;
+        }
+
+        .hex-byte {
+            display: inline;
+        }
+
+        .hex-byte.highlighted {
+            background-color: #ffd700;
+            color: #000;
+            font-weight: bold;
+        }
+
+        .hex-ascii {
+            color: #ce9178;
+            display: inline-block;
+        }
+
+        .hex-char {
+            display: inline;
+        }
+
+        .hex-char.highlighted {
+            background-color: #ffd700;
+            color: #000;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 X.25 Packet Inspector</h1>
+        <div class="controls">
+            <button id="pause-btn">Pause</button>
+            <button id="clear-btn">Clear</button>
+        </div>
+    </div>
+    <div class="inspector-panes">
+        <div class="packet-list-pane">
+            <div class="pane-header">Packet List</div>
+            <div id="packet-list"></div>
+        </div>
+        <div class="packet-detail-pane">
+            <div class="packet-detail-left">
+                <div class="pane-header">Packet Details</div>
+                <div id="packet-detail" class="packet-detail-content">
+                    <div class="packet-detail-empty">Select a packet to view details</div>
+                </div>
+            </div>
+            <div class="packet-detail-right">
+                <div class="pane-header">Hex Dump</div>
+                <div id="packet-hexdump" class="packet-detail-content">
+                    <div class="packet-detail-empty">Select a packet to view hex dump</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let packets = [];
+        let selectedPacketIndex = null;
+        let packetStartTime = null;
+        let paused = false;
+        const MAX_PACKETS = 500;
+        let highlightedBytes = null;
+
+        // Expose function to parent window
+        window.addPacket = function(packetInfo) {
+            if (paused) return;
+
+            if (!packetStartTime) {
+                packetStartTime = packetInfo.timestamp;
+            }
+
+            const packetIndex = packets.length;
+            packets.push(packetInfo);
+
+            const packetList = document.getElementById('packet-list');
+            const row = document.createElement('div');
+            row.className = 'packet-row';
+            row.dataset.index = packetIndex;
+
+            const relativeTime = ((packetInfo.timestamp - packetStartTime) / 1000).toFixed(3);
+
+            let summary = '';
+            if (packetInfo.type === 'Data') {
+                const d = packetInfo.details;
+                summary = 'P(S)=' + d.PS + ' P(R)=' + d.PR;
+                if (d.Q) summary += ' Q';
+                if (d.D) summary += ' D';
+                if (d.M) summary += ' M';
+                summary += ' len=' + d.len;
+            } else if (packetInfo.type === 'RR') {
+                summary = 'P(R)=' + packetInfo.details.PR;
+            } else if (packetInfo.type === 'RNR') {
+                summary = 'P(R)=' + packetInfo.details.PR;
+            } else if (packetInfo.type === 'ClearRequest') {
+                const d = packetInfo.details;
+                summary = 'cause=' + d.cause + ' diag=' + d.diag;
+            } else if (packetInfo.type === 'ResetRequest') {
+                const d = packetInfo.details;
+                summary = 'cause=' + d.cause + ' diag=' + d.diag;
+            }
+
+            row.innerHTML =
+                '<div class="packet-time">' + relativeTime + 's</div>' +
+                '<div class="packet-dir ' + packetInfo.direction + '">' + (packetInfo.direction === 'send' ? '→' : '←') + '</div>' +
+                '<div class="packet-type">' + packetInfo.type + '</div>' +
+                '<div class="packet-summary">' + summary + '</div>';
+
+            row.addEventListener('click', () => selectPacket(packetIndex));
+            packetList.appendChild(row);
+            packetList.scrollTop = packetList.scrollHeight;
+
+            while (packetList.children.length > MAX_PACKETS) {
+                packetList.removeChild(packetList.firstChild);
+                packets.shift();
+                Array.from(packetList.children).forEach((r, i) => {
+                    r.dataset.index = i;
+                });
+                if (selectedPacketIndex !== null && selectedPacketIndex > 0) {
+                    selectedPacketIndex--;
+                }
+            }
+        };
+
+        function selectPacket(index) {
+            selectedPacketIndex = index;
+            highlightedBytes = null; // Clear highlighting when changing packets
+            document.querySelectorAll('.packet-row').forEach((row, i) => {
+                row.classList.toggle('selected', i === index);
+            });
+            showPacketDetail(packets[index]);
+        }
+
+        // Arrow key navigation
+        document.addEventListener('keydown', function(e) {
+            if (selectedPacketIndex === null || packets.length === 0) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (selectedPacketIndex < packets.length - 1) {
+                    selectPacket(selectedPacketIndex + 1);
+                    // Scroll the selected row into view
+                    const rows = document.querySelectorAll('.packet-row');
+                    if (rows[selectedPacketIndex]) {
+                        rows[selectedPacketIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    }
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (selectedPacketIndex > 0) {
+                    selectPacket(selectedPacketIndex - 1);
+                    // Scroll the selected row into view
+                    const rows = document.querySelectorAll('.packet-row');
+                    if (rows[selectedPacketIndex]) {
+                        rows[selectedPacketIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    }
+                }
+            }
+        });
+
+        function formatHexDump(bytes, highlightRange) {
+            if (!bytes || bytes.length === 0) {
+                return '<div class="packet-detail-empty">No data</div>';
+            }
+
+            let html = '<div class="hex-dump">';
+            for (let offset = 0; offset < bytes.length; offset += 16) {
+                // Offset
+                const offsetStr = offset.toString(16).padStart(8, '0').toUpperCase();
+
+                // Hex bytes
+                let hexBytes = '';
+                let asciiChars = '';
+                for (let i = 0; i < 16; i++) {
+                    const byteIndex = offset + i;
+                    if (byteIndex < bytes.length) {
+                        const byte = bytes[byteIndex];
+                        const hexStr = byte.toString(16).padStart(2, '0').toUpperCase();
+                        const isHighlighted = highlightRange && byteIndex >= highlightRange.start && byteIndex <= highlightRange.end;
+
+                        if (isHighlighted) {
+                            hexBytes += '<span class="hex-byte highlighted">' + hexStr + '</span> ';
+                        } else {
+                            hexBytes += hexStr + ' ';
+                        }
+
+                        // ASCII: printable chars (32-126) or dot
+                        const asciiChar = (byte >= 32 && byte <= 126) ? String.fromCharCode(byte) : '.';
+                        if (isHighlighted) {
+                            asciiChars += '<span class="hex-char highlighted">' + asciiChar + '</span>';
+                        } else {
+                            asciiChars += asciiChar;
+                        }
+                    } else {
+                        hexBytes += '   ';
+                        asciiChars += ' ';
+                    }
+                }
+
+                html += '<div class="hex-dump-line">';
+                html += '<span class="hex-offset">' + offsetStr + '</span>';
+                html += '<span class="hex-bytes">' + hexBytes + '</span>';
+                html += '<span class="hex-ascii">' + asciiChars + '</span>';
+                html += '</div>';
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function highlightField(byteRange) {
+            highlightedBytes = byteRange;
+            // Clear previous highlights
+            document.querySelectorAll('.detail-field').forEach(field => {
+                field.classList.remove('highlighted');
+            });
+            // Highlight the clicked field
+            event.currentTarget.classList.add('highlighted');
+            // Redraw hex dump with highlighting
+            if (selectedPacketIndex !== null) {
+                const hexdumpPane = document.getElementById('packet-hexdump');
+                hexdumpPane.innerHTML = formatHexDump(packets[selectedPacketIndex].bytes, byteRange);
+            }
+        }
+
+        function showPacketDetail(packetInfo) {
+            const detailPane = document.getElementById('packet-detail');
+            const hexdumpPane = document.getElementById('packet-hexdump');
+
+            let html = '';
+
+            // General information
+            html += '<div class="detail-section">';
+            html += '<h4>General Information</h4>';
+            html += '<div class="detail-field"><span class="detail-label">Direction:</span><span class="detail-value">' + (packetInfo.direction === 'send' ? 'Outgoing (→)' : 'Incoming (←)') + '</span></div>';
+            html += '<div class="detail-field"><span class="detail-label">Timestamp:</span><span class="detail-value">' + new Date(packetInfo.timestamp).toISOString() + '</span></div>';
+            html += '<div class="detail-field"><span class="detail-label">Packet Type:</span><span class="detail-value">' + packetInfo.type + '</span></div>';
+            html += '<div class="detail-field"><span class="detail-label">Size:</span><span class="detail-value">' + packetInfo.size + ' bytes</span></div>';
+            html += '</div>';
+
+            // X.25 Header (bytes 0-2)
+            html += '<div class="detail-section">';
+            html += '<h4>X.25 Header</h4>';
+            html += '<div class="detail-field" onclick="highlightField({start: 0, end: 0})"><span class="detail-label">GFI (byte 0 upper):</span><span class="detail-value">0x' + packetInfo.gfi.toString(16).toUpperCase() + ' (' + (packetInfo.gfi & 0x03) + ' = ' + ((packetInfo.gfi & 0x03) === 1 ? 'Modulo 8' : 'Modulo 128') + ')</span></div>';
+            html += '<div class="detail-field" onclick="highlightField({start: 0, end: 1})"><span class="detail-label">Channel (bytes 0-1):</span><span class="detail-value">' + packetInfo.channel + '</span></div>';
+            html += '<div class="detail-field" onclick="highlightField({start: 2, end: 2})"><span class="detail-label">Packet Type (byte 2):</span><span class="detail-value">0x' + (packetInfo.bytes && packetInfo.bytes.length > 2 ? packetInfo.bytes[2].toString(16).padStart(2, '0').toUpperCase() : '??') + '</span></div>';
+            html += '</div>';
+
+            // Packet-specific details
+            if (packetInfo.type === 'CallRequest') {
+                html += '<div class="detail-section">';
+                html += '<h4>X.25 Call Request</h4>';
+                // Addresses start at byte 3 (address length byte) - approximately bytes 3-10 for typical addresses
+                html += '<div class="detail-field" onclick="highlightField({start: 3, end: 10})"><span class="detail-label">Called Address:</span><span class="detail-value">' + (packetInfo.details.called || 'Unknown') + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 3, end: 10})"><span class="detail-label">Calling Address:</span><span class="detail-value">' + (packetInfo.details.calling || 'Unknown') + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 11, end: 20})"><span class="detail-label">Facilities:</span><span class="detail-value">' + (packetInfo.details.facilities || 'None') + '</span></div>';
+                if (packetInfo.details.call_user_data_len > 0) {
+                    html += '<div class="detail-field" onclick="highlightField({start: 21, end: ' + (20 + packetInfo.details.call_user_data_len) + '})"><span class="detail-label">Call User Data:</span><span class="detail-value">' + packetInfo.details.call_user_data_len + ' bytes</span></div>';
+                }
+                html += '</div>';
+            } else if (packetInfo.type === 'CallAccept') {
+                html += '<div class="detail-section">';
+                html += '<h4>X.25 Call Accept</h4>';
+                html += '<div class="detail-field" onclick="highlightField({start: 3, end: 10})"><span class="detail-label">Called Address:</span><span class="detail-value">' + (packetInfo.details.called || 'Unknown') + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 3, end: 10})"><span class="detail-label">Calling Address:</span><span class="detail-value">' + (packetInfo.details.calling || 'Unknown') + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 11, end: 20})"><span class="detail-label">Facilities:</span><span class="detail-value">' + (packetInfo.details.facilities || 'None') + '</span></div>';
+                html += '</div>';
+            } else if (packetInfo.type === 'Data') {
+                html += '<div class="detail-section">';
+                html += '<h4>X.25 Data Packet</h4>';
+                html += '<div class="detail-field" onclick="highlightField({start: 2, end: 2})"><span class="detail-label">P(S) Send Seq:</span><span class="detail-value">' + packetInfo.details.PS + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 2, end: 2})"><span class="detail-label">P(R) Recv Seq:</span><span class="detail-value">' + packetInfo.details.PR + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 2, end: 2})"><span class="detail-label">Q-bit (qualifier):</span><span class="detail-value">' + (packetInfo.details.Q ? 'Set' : 'Not set') + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 2, end: 2})"><span class="detail-label">D-bit (delivery):</span><span class="detail-value">' + (packetInfo.details.D ? 'Set' : 'Not set') + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 2, end: 2})"><span class="detail-label">M-bit (more data):</span><span class="detail-value">' + (packetInfo.details.M ? 'Set' : 'Not set') + '</span></div>';
+                if (packetInfo.details.len > 0) {
+                    html += '<div class="detail-field" onclick="highlightField({start: 3, end: ' + (2 + packetInfo.details.len) + '})"><span class="detail-label">User Data:</span><span class="detail-value">' + packetInfo.details.len + ' bytes</span></div>';
+                }
+                html += '</div>';
+
+                // X.29 PAD Message (if Q-bit set)
+                if (packetInfo.details.x29_type) {
+                    html += '<div class="detail-section">';
+                    html += '<h4>X.29 PAD Message</h4>';
+                    html += '<div class="detail-field" onclick="highlightField({start: 3, end: 3})"><span class="detail-label">Message Type:</span><span class="detail-value">' + packetInfo.details.x29_type + '</span></div>';
+                    if (packetInfo.details.x29_params !== undefined) {
+                        html += '<div class="detail-field"><span class="detail-label">Parameters:</span><span class="detail-value">' + packetInfo.details.x29_params + ' parameter(s)</span></div>';
+                    }
+                    html += '</div>';
+                }
+            } else if (packetInfo.type === 'RR' || packetInfo.type === 'RNR') {
+                html += '<div class="detail-section">';
+                html += '<h4>X.25 ' + (packetInfo.type === 'RR' ? 'Receive Ready (RR)' : 'Receive Not Ready (RNR)') + '</h4>';
+                html += '<div class="detail-field" onclick="highlightField({start: 2, end: 2})"><span class="detail-label">P(R) Recv Seq:</span><span class="detail-value">' + packetInfo.details.PR + '</span></div>';
+                html += '<div class="detail-field"><span class="detail-label">Description:</span><span class="detail-value">Acknowledging packets up to ' + packetInfo.details.PR + '</span></div>';
+                html += '</div>';
+            } else if (packetInfo.type === 'ClearRequest') {
+                html += '<div class="detail-section">';
+                html += '<h4>X.25 Clear Request</h4>';
+                html += '<div class="detail-field" onclick="highlightField({start: 3, end: 3})"><span class="detail-label">Cause Code:</span><span class="detail-value">' + packetInfo.details.cause + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 4, end: 4})"><span class="detail-label">Diagnostic Code:</span><span class="detail-value">' + packetInfo.details.diag + '</span></div>';
+                html += '</div>';
+            } else if (packetInfo.type === 'ClearConfirm') {
+                html += '<div class="detail-section">';
+                html += '<h4>X.25 Clear Confirm</h4>';
+                html += '<div class="detail-field"><span class="detail-label">Description:</span><span class="detail-value">Virtual circuit cleared</span></div>';
+                html += '</div>';
+            } else if (packetInfo.type === 'ResetRequest') {
+                html += '<div class="detail-section">';
+                html += '<h4>X.25 Reset Request</h4>';
+                html += '<div class="detail-field" onclick="highlightField({start: 3, end: 3})"><span class="detail-label">Cause Code:</span><span class="detail-value">' + packetInfo.details.cause + '</span></div>';
+                html += '<div class="detail-field" onclick="highlightField({start: 4, end: 4})"><span class="detail-label">Diagnostic Code:</span><span class="detail-value">' + packetInfo.details.diag + '</span></div>';
+                html += '</div>';
+            } else if (packetInfo.type === 'ResetConfirm') {
+                html += '<div class="detail-section">';
+                html += '<h4>X.25 Reset Confirm</h4>';
+                html += '<div class="detail-field"><span class="detail-label">Description:</span><span class="detail-value">Virtual circuit reset acknowledged</span></div>';
+                html += '</div>';
+            }
+
+            detailPane.innerHTML = html;
+
+            // Show hex dump in right pane
+            hexdumpPane.innerHTML = formatHexDump(packetInfo.bytes, highlightedBytes);
+        }
+
+        document.getElementById('pause-btn').addEventListener('click', function() {
+            paused = !paused;
+            this.textContent = paused ? 'Resume' : 'Pause';
+        });
+
+        document.getElementById('clear-btn').addEventListener('click', function() {
+            document.getElementById('packet-list').innerHTML = '';
+            document.getElementById('packet-detail').innerHTML = '<div class="packet-detail-empty">Select a packet to view details</div>';
+            document.getElementById('packet-hexdump').innerHTML = '<div class="packet-detail-empty">Select a packet to view hex dump</div>';
+            packets = [];
+            packetStartTime = null;
+            selectedPacketIndex = null;
+        });
+
+        console.log('Inspector window loaded and ready');
+    </script>
+</body>
+</html>

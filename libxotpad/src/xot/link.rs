@@ -1,21 +1,21 @@
 use bytes::{BufMut, Bytes, BytesMut};
-use std::io::{self, Read, Write};
-use std::net::{Shutdown, TcpStream};
+use std::io;
 
+use crate::stream::Stream;
 use crate::x25;
 
-/// XOT link allowing X.25 packets to be transmitted over a `TcpStream`.
-pub struct XotLink {
-    stream: TcpStream,
+/// XOT link allowing X.25 packets to be transmitted over a stream.
+pub struct XotLink<S: Stream> {
+    stream: S,
     recv_buf: BytesMut,
 }
 
-impl XotLink {
-    /// Creates a new `XotLink` over the underlying `TcpStream`.
+impl<S: Stream> XotLink<S> {
+    /// Creates a new `XotLink` over the underlying stream.
     ///
-    /// This will set the `TCP_NODELAY` option on the provided socket.
-    pub fn new(stream: TcpStream) -> Self {
-        stream.set_nodelay(true).expect("set_nodelay error");
+    /// This will set the `TCP_NODELAY` option if supported.
+    pub fn new(stream: S) -> Self {
+        let _ = stream.set_nodelay(true);
 
         XotLink {
             stream,
@@ -55,16 +55,16 @@ impl XotLink {
         }
     }
 
-    /// Unwraps this `XotLink`, returning the underlying `TcpStream`.
+    /// Unwraps this `XotLink`, returning the underlying stream.
     ///
     /// Note that any leftover data in the internal buffer is lost. Therefore, a
-    /// following read from the underlying `TcpStream` may lead to data loss.
-    pub fn into_stream(self) -> TcpStream {
+    /// following read from the underlying stream may lead to data loss.
+    pub fn into_stream(self) -> S {
         self.stream
     }
 
     pub(crate) fn shutdown(&mut self) -> io::Result<()> {
-        self.stream.shutdown(Shutdown::Both)
+        self.stream.shutdown()
     }
 }
 

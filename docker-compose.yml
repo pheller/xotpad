@@ -1,0 +1,60 @@
+services:
+  # Build WASM module (runs automatically before caddy starts)
+  wasm-builder:
+    build:
+      context: .
+      dockerfile: Dockerfile.wasm
+    volumes:
+      - ./www/pkg:/output
+    command: sh -c "cp -r /build/www/pkg/* /output/"
+    # Exit after copying files
+    restart: "no"
+
+  # Caddy web server serving static files and proxying WebSocket
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    container_name: xotpad-caddy
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./www:/app/www:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - TZ=UTC
+    depends_on:
+      wasm-builder:
+        condition: service_completed_successfully
+      websockify:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # Websockify for WebSocket to TCP relay
+  websockify:
+    build:
+      context: .
+      dockerfile: Dockerfile.websockify
+    restart: unless-stopped
+    container_name: xotpad-websockify
+    environment:
+      - TZ=UTC
+      - PYTHONPATH=/app
+    expose:
+      - "8081"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; s=socket.socket(); s.connect(('127.0.0.1', 8081)); s.close()"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  caddy_data:
+  caddy_config:

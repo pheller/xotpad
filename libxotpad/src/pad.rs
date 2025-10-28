@@ -14,7 +14,7 @@ use crate::x121::X121Addr;
 use crate::x25::{Svc, Vc, X25Params};
 use crate::x29::{X29CallUserData, X29PadMessage};
 use crate::x3::{X3Echo, X3Editing, X3Forward, X3Idle, X3LfInsert, X3ParamError, X3Params};
-use crate::xot::XotLink;
+use crate::xot::PlatformXotLink;
 
 type SendQueue = (VecDeque<u8>, Option<Instant>);
 type IndicateMessage = Vec<(u8, Result<u8, X3ParamError>)>;
@@ -199,7 +199,7 @@ impl<Q: X3Params + Send + Sync + 'static> Pad<Q> {
     }
 
     pub fn call(
-        link: XotLink,
+        link: PlatformXotLink,
         channel: u16,
         addr: &X121Addr,
         call_data: &[u8],

@@ -1,3 +1,4 @@
+#[cfg(feature = "native")]
 use clap::Parser;
 use libxotpad::pad::PadParams;
 use libxotpad::x121::X121Addr;
@@ -13,6 +14,7 @@ use xotpad::user_pad;
 use xotpad::x28::X28Selection;
 use xotpad::x3::{UserPadParams, X3CharDelete, X3LineDelete, X3LineDisplay};
 
+#[cfg(feature = "native")]
 fn main() -> io::Result<()> {
     let args = Args::parse();
 
@@ -43,9 +45,16 @@ fn main() -> io::Result<()> {
     )
 }
 
+#[cfg(not(feature = "native"))]
+fn main() {
+    // WASM entry point is handled by wasm_bindgen
+    panic!("This binary requires the 'native' feature to run as a CLI application");
+}
+
 // -c, --config <FILE>          config file
 // -P, --x25-profile <PROFILE>  X.25 profile
 // -s, --serve                  SERVE!
+#[cfg(feature = "native")]
 #[derive(Parser, Debug)]
 #[command(about = xotpad::ABOUT)]
 struct Args {
@@ -84,6 +93,7 @@ struct Args {
     selection: Option<X28Selection>,
 }
 
+#[cfg(feature = "native")]
 struct Config<'a> {
     x25_params: X25Params,
     x3_profiles: HashMap<&'a str, PadParams<UserPadParams>>,
@@ -91,6 +101,7 @@ struct Config<'a> {
     x3_profile: &'a str,
 }
 
+#[cfg(feature = "native")]
 fn load_config(args: &Args) -> Config {
     let addr = match args.local_addr {
         Some(ref local_addr) => local_addr.clone(),

@@ -19,7 +19,7 @@ use crate::x25::packet::{
 };
 use crate::x25::params::X25Params;
 use crate::x25::seq::{next_seq, Window, X25Modulo};
-use crate::xot::XotLink;
+use crate::xot::PlatformXotLink;
 
 /// X.25 virtual circuit.
 pub trait Vc {
@@ -76,11 +76,14 @@ enum ClearInitiator {
 }
 
 /// X.25 _switched_ virtual circuit, or _virtual call_.
+/// Only available on native platforms (not WASM).
+#[cfg(not(target_arch = "wasm32"))]
 pub struct Svc(Arc<VcInner>);
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Svc {
     pub fn call(
-        link: XotLink,
+        link: PlatformXotLink,
         channel: u16,
         addr: &X121Addr,
         call_user_data: &[u8],
@@ -151,7 +154,7 @@ impl Svc {
     }
 
     pub fn listen_timeout(
-        link: XotLink,
+        link: PlatformXotLink,
         channel: u16,
         params: &X25Params,
         duration: Duration,
@@ -269,7 +272,7 @@ impl Svc {
         }
     }
 
-    fn new(link: XotLink, channel: u16, params: &X25Params) -> Self {
+    fn new(link: PlatformXotLink, channel: u16, params: &X25Params) -> Self {
         let (send_link, recv_link) = split_xot_link(link);
 
         let inner = Arc::new(VcInner::new(send_link, channel, params));
@@ -293,8 +296,10 @@ impl Svc {
 }
 
 /// Incoming X.25 _call_ that can be accepted, or cleared.
+#[cfg(not(target_arch = "wasm32"))]
 pub struct SvcIncomingCall(Svc, X25CallRequest);
 
+#[cfg(not(target_arch = "wasm32"))]
 impl SvcIncomingCall {
     pub fn request(&self) -> &X25CallRequest {
         &self.1
@@ -366,6 +371,7 @@ impl SvcIncomingCall {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Vc for Svc {
     fn send(&self, user_data: Bytes, qualifier: bool) -> io::Result<()> {
         let inner = &self.0;
@@ -526,6 +532,7 @@ impl Vc for Svc {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Clone for Svc {
     fn clone(&self) -> Self {
         // TODO: is an appropriate way to do this, it may be better to "split" into a read
@@ -534,8 +541,9 @@ impl Clone for Svc {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct VcInner {
-    send_link: Arc<Mutex<XotLink>>,
+    send_link: Arc<Mutex<PlatformXotLink>>,
     engine_wait: Arc<Condvar>,
     channel: u16,
     state: Arc<(Mutex<VcState>, Condvar)>,
@@ -544,14 +552,16 @@ struct VcInner {
     recv_data_queue: Arc<(Mutex<VecDeque<X25Data>>, Condvar)>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct SendData {
     user_data: Bytes,
     qualifier: bool,
     more: bool,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl VcInner {
-    fn new(send_link: XotLink, channel: u16, params: &X25Params) -> Self {
+    fn new(send_link: PlatformXotLink, channel: u16, params: &X25Params) -> Self {
         let state = VcState::Ready;
 
         VcInner {
@@ -565,7 +575,7 @@ impl VcInner {
         }
     }
 
-    fn run(&self, mut recv_link: XotLink, barrier: &Arc<Barrier>) {
+    fn run(&self, mut recv_link: PlatformXotLink, barrier: &Arc<Barrier>) {
         // Create another thread that reads packets, this allows the main loop
         // wait to be interrupted while the XOT socket read is blocked.
         let recv_queue = Arc::new(Mutex::new(VecDeque::<io::Result<Bytes>>::new()));
@@ -1039,6 +1049,7 @@ impl VcInner {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn create_call_request(
     channel: u16,
     addr: &X121Addr,
@@ -1066,6 +1077,7 @@ fn create_call_request(
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn create_call_accept(channel: u16, params: &X25Params) -> X25CallAccept {
     let facilities = vec![
         X25Facility::PacketSize {
@@ -1088,6 +1100,7 @@ fn create_call_accept(channel: u16, params: &X25Params) -> X25CallAccept {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn negotiate_calling_params(call_accept: &X25CallAccept, params: &X25Params) -> X25Params {
     let mut params = params.clone();
 
@@ -1110,6 +1123,7 @@ fn negotiate_calling_params(call_accept: &X25CallAccept, params: &X25Params) -> 
     params
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn negotiate_called_params(call_request: &X25CallRequest, params: &X25Params) -> X25Params {
     let mut params = params.clone();
 
@@ -1132,6 +1146,7 @@ fn negotiate_called_params(call_request: &X25CallRequest, params: &X25Params) ->
     params
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn get_packet_size(facilities: &[X25Facility]) -> Option<(usize, usize)> {
     facilities.iter().find_map(|f| match f {
         X25Facility::PacketSize {
@@ -1142,6 +1157,7 @@ fn get_packet_size(facilities: &[X25Facility]) -> Option<(usize, usize)> {
     })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn get_window_size(facilities: &[X25Facility]) -> Option<(u8, u8)> {
     facilities.iter().find_map(|f| match f {
         X25Facility::WindowSize {
@@ -1152,6 +1168,7 @@ fn get_window_size(facilities: &[X25Facility]) -> Option<(u8, u8)> {
     })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn clamp_window_size(size: u8, modulo: X25Modulo) -> u8 {
     min(size, (modulo as u8) - 1)
 }
@@ -1174,6 +1191,7 @@ impl DataTransferState {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pop_complete_data(queue: &mut VecDeque<X25Data>) -> Option<(Bytes, bool)> {
     if queue.is_empty() {
         return None;
@@ -1196,12 +1214,13 @@ fn pop_complete_data(queue: &mut VecDeque<X25Data>) -> Option<(Bytes, bool)> {
     Some((user_data.freeze(), qualifier))
 }
 
-fn split_xot_link(link: XotLink) -> (XotLink, XotLink) {
+#[cfg(not(target_arch = "wasm32"))]
+fn split_xot_link(link: PlatformXotLink) -> (PlatformXotLink, PlatformXotLink) {
     // crazy hack...
     let tcp_stream = link.into_stream();
 
     (
-        XotLink::new(tcp_stream.try_clone().unwrap()),
-        XotLink::new(tcp_stream),
+        PlatformXotLink::new(tcp_stream.try_clone().unwrap()),
+        PlatformXotLink::new(tcp_stream),
     )
 }

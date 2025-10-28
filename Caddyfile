@@ -1,0 +1,13 @@
+:8080 {
+    # Serve static files
+    root * /app/www
+    file_server
+
+    # Reverse proxy WebSocket to websockify
+    reverse_proxy /ws/* websockify:8081
+
+    # Disable caching for development
+    header {
+        Cache-Control "no-cache"
+    }
+}

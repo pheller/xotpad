@@ -1,0 +1,35 @@
+# Build WASM module only
+FROM rust:1.75-slim
+
+# Install wasm-pack and dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    pkg-config \
+    libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+# Add wasm target
+RUN rustup target add wasm32-unknown-unknown
+
+# Set working directory
+WORKDIR /build
+
+# Copy source files
+COPY Cargo.toml Cargo.lock ./
+COPY src/ ./src/
+COPY libxotpad/ ./libxotpad/
+COPY build-wasm.sh ./
+
+# Build WASM module with x25.org DNS support
+RUN chmod +x build-wasm.sh && \
+    wasm-pack build \
+        --target web \
+        --out-dir www/pkg \
+        --no-typescript \
+        --features wasm,x25_org \
+        --no-default-features
+
+# Output will be in /build/www/pkg/
+CMD ["sh", "-c", "cp -r /build/www/pkg/* /output/"]

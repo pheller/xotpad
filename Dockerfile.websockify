@@ -1,0 +1,16 @@
+FROM python:3.11-slim
+
+# Install websockify
+RUN pip3 install --no-cache-dir websockify
+
+# Create app directory
+WORKDIR /app
+
+# Copy token plugin
+COPY token_plugin.py ./
+
+# Expose websockify port
+EXPOSE 8081
+
+# Run websockify with token plugin
+CMD ["websockify", "--token-plugin=token_plugin.TokenPlugin", "0.0.0.0:8081"]
