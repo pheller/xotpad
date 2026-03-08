@@ -165,7 +165,16 @@ impl WasmPad {
         self.emit_status(&format!("Connecting to gateway {}...", xot_gateway))?;
 
         // Construct WebSocket URL using websockify token format via Caddy reverse proxy
-        let ws_url = format!("ws://{}/ws/?token={}:{}",
+        //
+
+        let ws_protocol = web_sys::window()
+            .and_then(|w| w.location().protocol().ok())
+            .map(|p| if p == "https:" { "wss" } else { "ws" })
+            .unwrap_or("ws");
+
+
+        let ws_url = format!("{}://{}/ws/?token={}:{}",
+            ws_protocol,
             get_websockify_host(),
             xot_gateway,
             xot::TCP_PORT

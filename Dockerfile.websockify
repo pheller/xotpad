@@ -6,11 +6,11 @@ RUN pip3 install --no-cache-dir websockify
 # Create app directory
 WORKDIR /app
 
-# Copy token plugin
-COPY token_plugin.py ./
+# Copy token plugin and websockify wrapper
+COPY token_plugin.py websockify_wrapper.py ./
 
 # Expose websockify port
 EXPOSE 8081
 
-# Run websockify with token plugin
-CMD ["websockify", "--token-plugin=token_plugin.TokenPlugin", "0.0.0.0:8081"]
+# Run via wrapper that adds pong timeout detection
+CMD ["python3", "websockify_wrapper.py", "--heartbeat=10", "--token-plugin=token_plugin.TokenPlugin", "0.0.0.0:8081"]
